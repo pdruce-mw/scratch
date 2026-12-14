@@ -17,9 +17,8 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 30
         env:
-            INSTALLER_URL: ${{ github.server_url }}/${{ github.repository }}/raw/${{ github.sha }}/installer/agentic-toolkit-installer-linux-x64
+            INSTALLER_URL: https://github.com/matlab/agentic-toolkit-installer/releases/latest/download/agentic-toolkit-installer-linux-x64
             LOG_FOLDER: ${{ github.workspace }}/installer-logs
-            MW_AGENTIC_TOOLKIT_INSTALLER_GIT_TOKEN: ${{ github.token }}
         steps:
             - name: Set up Node.js
               uses: actions/setup-node@v7
@@ -38,19 +37,21 @@ jobs:
 
             - name: Provide the MATLAB license
               env:
-                  MATLAB_LICENSE: ${{ secrets.MATLAB_LICENSE }}
+                  MATLAB_LICENSE_FILE: ${{ secrets.MATLAB_LICENSE_FILE }}
               run: |
-                  : "${MATLAB_LICENSE:?Set the MATLAB_LICENSE secret to the content of a MATLAB license file}"
-                  printf '%s\n' "$MATLAB_LICENSE" > "$RUNNER_TEMP/matlab.lic"
+                  : "${MATLAB_LICENSE_FILE:?Set the MATLAB_LICENSE_FILE secret to the content of a MATLAB license file}"
+                  printf '%s\n' "$MATLAB_LICENSE_FILE" > "$RUNNER_TEMP/matlab.lic"
                   echo "MLM_LICENSE_FILE=$RUNNER_TEMP/matlab.lic" >> "$GITHUB_ENV"
 
-            - name: Download the installer built from main
+            - name: Download the latest installer release
               run: |
                   curl --fail --location --silent --show-error --output agentic-toolkit-installer "$INSTALLER_URL"
                   chmod +x agentic-toolkit-installer
 
             - name: Install
               timeout-minutes: 10
+              env:
+                  MW_AGENTIC_TOOLKIT_INSTALLER_GIT_TOKEN: ${{ github.token }}
               run: ./agentic-toolkit-installer install --non-interactive --disable-telemetry --log-folder "$LOG_FOLDER"
 
             - name: Configure
@@ -61,16 +62,6 @@ jobs:
 
             - name: Uninstall
               run: ./agentic-toolkit-installer uninstall --non-interactive --log-folder "$LOG_FOLDER"
-
-            - name: Check how MATLAB is licensed
-              if: always()
-              run: |
-                  set +e
-                  env | cut -d= -f1 | grep '^MLM_' || echo "No MLM_ variables are set."
-                  timeout 5m matlab -batch "disp(version)"
-                  echo "matlab -batch exit code: $?"
-                  MW_BATCH_LICENSING_ONLINE=true timeout 5m matlab-batch "disp(version)"
-                  echo "matlab-batch exit code: $?"
 
             - name: Keep the installer logs
               if: failure() || cancelled()
