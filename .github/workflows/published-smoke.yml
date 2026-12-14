@@ -18,6 +18,7 @@ jobs:
         timeout-minutes: 30
         env:
             INSTALLER_URL: https://github.com/matlab/agentic-toolkit-installer/releases/latest/download/agentic-toolkit-installer-linux-x64
+            LICENSE_FILE_PATH: ${{ github.workspace }}/license.lic
             LOG_FOLDER: ${{ github.workspace }}/installer-logs
         steps:
             - name: Set up Node.js
@@ -35,13 +36,13 @@ jobs:
                   products: Simulink
                   cache: true
 
-            - name: Provide the MATLAB license
+            - name: Generate license file
               env:
                   MATLAB_LICENSE_FILE: ${{ secrets.MATLAB_LICENSE_FILE }}
               run: |
                   : "${MATLAB_LICENSE_FILE:?Set the MATLAB_LICENSE_FILE secret to the content of a MATLAB license file}"
-                  printf '%s\n' "$MATLAB_LICENSE_FILE" > "$RUNNER_TEMP/matlab.lic"
-                  echo "MLM_LICENSE_FILE=$RUNNER_TEMP/matlab.lic" >> "$GITHUB_ENV"
+                  echo "$MATLAB_LICENSE_FILE" > "$LICENSE_FILE_PATH"
+                  echo "MLM_LICENSE_FILE=$LICENSE_FILE_PATH" >> "$GITHUB_ENV"
 
             - name: Download the latest installer release
               run: |
